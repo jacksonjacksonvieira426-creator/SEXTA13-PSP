@@ -1,0 +1,35 @@
+name: Build PSP (EBOOT.PBP)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        run: make
+
+      - name: Montar pasta PSP/GAME/SEXTA13
+        run: |
+          mkdir -p dist/PSP/GAME/SEXTA13
+          cp EBOOT.PBP dist/PSP/GAME/SEXTA13/EBOOT.PBP
+
+      - name: Enviar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEXTA13-PSP
+          path: dist/
+          if-no-files-found: error
+
+      - name: Artefato do ELF (debug)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEXTA13-elf
+          path: SEXTA13.elf

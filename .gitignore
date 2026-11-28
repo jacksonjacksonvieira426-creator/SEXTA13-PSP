@@ -1,0 +1,10 @@
+*.o
+*.elf
+*.prx
+PARAM.SFO
+EBOOT.PBP
+host_test
+dist/
+tools/pv_*.png
+tools/__pycache__/
+*.pyc
