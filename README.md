@@ -4,12 +4,26 @@ Jogo 2D top-down de terror em pixel art para **PSP** (homebrew em C com PSPSDK).
 Resolução lógica 240x136 (escalada 2x para 480x272). Texto 100% em português.
 
 ## Modos
-- **Jogar História** – 3 fases: Acampamento (3 chaves → carro, contra a Pamela), Floresta Sombria (3 galões → barco, Jason do saco)
-  e Cemitério (luta contra o Jason). Escolha entre **10 sobreviventes** (L/R na tela de seleção troca a fase liberada).
-- **Caçada (ser o Jason)** – escolha entre **11 formas do Jason** (clássico, Parte 2, 3, 6, 8, Jason X, Freddy vs Jason,
-  reinício, NES, sem máscara, morto-vivo; cada uma com vida/velocidade próprias) e mate 7 campistas em 4 minutos. Alguns estão armados.
-- **Multiplayer Ad Hoc** – 2 a 4 PSPs. Um cria a sala e é o **Jason**; até 3 entram como sobreviventes e precisam durar 4 minutos.
-- Como Jogar e Créditos.
+- **Jogar História** – 6 capítulos, um por filme, cada um com sua forma do Jason e seu objetivo:
+  1. **Acampamento (1980, Parte 1)** – 3 chaves → carro. Vilã: Pamela.
+  2. **Floresta Sombria (1981, Parte 2)** – 3 galões → barco. Jason do saco; ache o altar da Pamela no barraco (segredo).
+  3. **Celeiro (1982, Parte 3)** – 3 fusíveis → picape. Jason ganha a máscara; milharal para se esconder.
+  4. **Porto de Manhattan (1989, Parte 8)** – 3 cartões de acesso → bote salva-vidas. Chuva e barris em chamas.
+  5. **Cemitério (1986, Parte 6)** – chefe: Jason zumbi, fica furioso na metade da vida.
+  6. **Laboratório (Jason X)** – chefe final: Uber Jason.
+  Cada capítulo tem um NPC com diálogo e um presente (Ralph, policial, cozinheiro, mecânico, xerife, doutora).
+- **Caçada (ser o Jason)** – 12 formas jogáveis (inclui a Pamela), mate 7 campistas antes do tempo acabar.
+- **Sobrevivência** – aguente até o amanhecer (4/5/6 min). A cada 1:30 chega outro Jason de outro filme.
+- **Desafio dos Jasons** – 8 chefes seguidos no cemitério (Parte 2, 3, 6, 8, Freddy vs Jason, reinício, morto-vivo, Jason X).
+  Entre os rounds você ganha vida, bateria e suprimentos.
+- **Multiplayer ad hoc** – um PSP é o Jason, até 3 sobreviventes.
+
+## Sistemas novos
+- **Dificuldade** (TRIÂNGULO na seleção): Fácil / Normal / Pesadelo (Jason mais lento ou mais rápido, dano 2 no Pesadelo, curativos e tempo diferentes).
+- **Armadilhas de urso** no chão: machucam e atrasam você, mas prendem o Jason por alguns segundos (e dão pontos).
+- **Esconderijo**: pare no mato alto/samambaia e o Jason perde você de vista.
+- **Corrida** com sprites de 8 quadros, **finalizações** do Jason por filme, ataque lateral dos sobreviventes.
+- Itens novos: **bússola** (seta para o objetivo), **rádio** (mostra onde estão os Jasons), **botas**, **mochila**, além de pé de cabra, forcado e marreta.
 
 ## Sobreviventes
 | Nome | Vida | Arma inicial | Habilidade |

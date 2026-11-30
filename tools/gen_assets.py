@@ -410,6 +410,8 @@ def build_sprite_dict():
     out.update(IS.build_counselors_a()); out.update(IS.build_counselors_b())
     out.update(IS.build_jason_all())
     pam,_=IS.build_pamela(); out.update(pam)
+    out.update(IS.build_run()); out.update(IS.build_finishers())
+    npc,_,_=IS.build_npcs_exp(); out.update(npc)
     ex={}
     for k in list(out):
         if k.startswith('__'):
@@ -418,6 +420,8 @@ def build_sprite_dict():
     return out
 sprite_src=build_sprite_dict()
 imp_tiles=IS.build_tiles(); imp_items=IS.build_items()
+imp_t2=IS.build_tiles2({'grass':imp_tiles['grass'],'floor':imp_tiles['floor'],'wall':imp_tiles['wall']})
+imp_hud=IS.build_hud_icons()
 
 def pil(a): return Image.fromarray(np.asarray(a,dtype=np.uint8),'RGBA')
 TD=dict(TILES)
@@ -428,11 +432,17 @@ for k_new,k_old in (('grass','grass'),('grass2','grass2'),('dirt','dirt'),('flow
     TD[k_old]=pil(imp_tiles[k_new])
 NEW_TILES=['birch','bench','generator','canoe','trash','target','fireplace','rocks','bramble']
 TILES=[(n,TD[n]) for n,_ in TILES]+[(n,pil(imp_tiles[n])) for n in NEW_TILES]
+T2_FIRST=len(TILES)
+TILES+= [(t[0],pil(imp_t2[t[0]])) for t in IS.TILE2]
+T2_SOLID=[t[6] for t in IS.TILE2]
 ID=dict(ITEMS)
 for k_new,k_old in (('key','key'),('fuse','fuse'),('gascan','gas'),('battery','battery'),('medkit','medkit'),('kitchenknife','knife'),('axe','axe'),('skull','skull'),('flashlight','flash')):
     ID[k_old]=pil(imp_items[k_new])
 NEW_ITEMS=['machete','pitchfork','crowbar','sledge','lantern','bandage','mask','locket','vhs','trophy','carkeys','keycard','map','walkie','toolbox','cooler','lifering','campfire','beartrap','padlock','propeller','sparkplug','harpoon','warning','chainsaw','bloodvial']
 ITEMS=[(n,ID[n]) for n,_ in ITEMS]+[(n,pil(imp_items[n])) for n in NEW_ITEMS]
+I2_FIRST=len(ITEMS)
+NEW_ITEMS2=[('boot','BOOT'),('pack','PACK'),('compass','COMPASS'),('radio','RADIO'),('extinguisher','EXTING'),('bell','BELL'),('trapitem','TRAPI')]
+ITEMS+=[(n,pil(imp_hud[n])) for n,_ in NEW_ITEMS2]
 
 # ---------- quantizacao por grupo (paleta total <= 254) ----------
 def quant(arrs,k):
@@ -449,9 +459,9 @@ def quant(arrs,k):
         outs.append(o)
     return outs
 sp_names=list(sprite_src)
-sp_q=quant([sprite_src[n] for n in sp_names],128); sprite_src={n:a for n,a in zip(sp_names,sp_q)}
-tl_q=quant([np.array(t[1]) for t in TILES],72); TILES=[(t[0],pil(a)) for t,a in zip(TILES,tl_q)]
-it_q=quant([np.array(t[1]) for t in ITEMS],54); ITEMS=[(t[0],pil(a)) for t,a in zip(ITEMS,it_q)]
+sp_q=quant([sprite_src[n] for n in sp_names],112); sprite_src={n:a for n,a in zip(sp_names,sp_q)}
+tl_q=quant([np.array(t[1]) for t in TILES],100); TILES=[(t[0],pil(a)) for t,a in zip(TILES,tl_q)]
+it_q=quant([np.array(t[1]) for t in ITEMS],42); ITEMS=[(t[0],pil(a)) for t,a in zip(ITEMS,it_q)]
 
 sp_idx={}
 def grid_arr(a):
@@ -477,6 +487,9 @@ cpal=c_small.getpalette()[:56*3]; cidx=list(c_small.getdata())
 cover.resize((480,272),Image.LANCZOS).quantize(colors=96,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).save(os.path.join(ROOT,'PIC1.PNG'),optimize=True)
 cover.crop((300,20,1060,448)).resize((144,81),Image.LANCZOS).crop((0,0,144,80)).quantize(colors=96,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).save(os.path.join(ROOT,'ICON0.PNG'),optimize=True)
 
+menu=IS.build_menu_art()
+m_small=menu.resize((240,136),Image.LANCZOS).quantize(colors=60,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
+mpal=m_small.getpalette()[:60*3]; midx=list(m_small.getdata())
 # ---------- escreve header ----------
 o=[]
 o.append('/* GERADO por tools/gen_assets.py - nao edite */\n#ifndef ASSETS_DATA_H\n#define ASSETS_DATA_H\n')
@@ -495,10 +508,18 @@ o.append('};\n#define ART_ITEMS_N %d'%len(item_idx))
 o.append('static const unsigned char ART_COVER_PAL[][3]={'+','.join('{%d,%d,%d}'%(cpal[i*3],cpal[i*3+1],cpal[i*3+2]) for i in range(56))+'};')
 o.append('#define ART_COVER_W 240\n#define ART_COVER_H 136')
 o.append('static const char ART_COVER[]="'+''.join('%02x'%v for v in cidx)+'";')
+o.append('static const unsigned char ART_MENU_PAL[][3]={'+','.join('{%d,%d,%d}'%(mpal[i*3],mpal[i*3+1],mpal[i*3+2]) for i in range(60))+'};')
+o.append('static const char ART_MENU[]="'+''.join('%02x'%v for v in midx)+'";')
 o.append('static const unsigned char ART_FONT[95][8]={')
 for g in glyphs: o.append(' {'+','.join('0x%02x'%v for v in g)+'},')
 o.append('};\n#endif')
 open(os.path.join(ROOT,'src','assets_data.h'),'w').write('\n'.join(o)+'\n')
+ids=['/* GERADO por tools/gen_assets.py - nao edite */','#ifndef ASSETS_IDS_H','#define ASSETS_IDS_H','#define T2_FIRST %d'%T2_FIRST]
+for k,t in enumerate(IS.TILE2): ids.append('#define T_%s %d'%(t[0].upper(),T2_FIRST+k))
+ids.append('static const unsigned char TILE2_SOLID[]={'+','.join(str(v) for v in T2_SOLID)+'};')
+for k,(n,c) in enumerate(NEW_ITEMS2): ids.append('#define I_%s %d'%(c,I2_FIRST+k))
+ids.append('#endif')
+open(os.path.join(ROOT,'src','assets_ids.h'),'w').write('\n'.join(ids)+'\n')
 print('cores',len(spal),'sprites',len(sp_idx),'tiles',len(tile_idx),'items',len(item_idx))
 print('tiles:',[t[0] for t in tile_idx]); print('items:',[t[0] for t in item_idx])
 

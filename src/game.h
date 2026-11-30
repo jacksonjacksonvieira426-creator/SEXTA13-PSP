@@ -44,13 +44,15 @@ enum { T_GRASS, T_GRASS2, T_DIRT, T_TREE, T_PINE, T_WATER0, T_WATER1, T_WALL, T_
        T_SAND, T_SHORE0, T_SHORE1, T_FLOWERS, T_TALL, T_LEAVES, T_MUSH, T_STUMP, T_LOG, T_TENT, T_LAMP, T_SIGN,
        T_DEADTREE, T_STATUE, T_PUDDLE, T_COBBLE, T_WELL, T_BARREL,
        T_BIRCH, T_BENCH, T_GENERATOR, T_CANOE, T_TRASH, T_TARGET, T_FIREPLACE, T_ROCKS, T_BRAMBLE };
+#include "assets_ids.h"   /* T_CHECKER... e I_BOOT... (gerado) */
 enum { I_KEY, I_FUSE, I_GAS, I_BATTERY, I_MEDKIT, I_KNIFE, I_AXE, I_BAT, I_HEART, I_HEARTE, I_SKULL, I_FLASH, I_STAR,
        I_MACHETE, I_PITCHFORK, I_CROWBAR, I_SLEDGE, I_LANTERN, I_BANDAGE, I_MASK, I_LOCKET, I_VHS, I_TROPHY, I_CARKEYS, I_KEYCARD,
        I_MAP, I_WALKIE, I_TOOLBOX, I_COOLER, I_LIFERING, I_CAMPFIRE, I_BEARTRAP, I_PADLOCK, I_PROPELLER, I_SPARKPLUG, I_HARPOON,
        I_WARNING, I_CHAINSAW, I_BLOODVIAL };
 /* skins: 0 = Jason, 1..10 = sobreviventes jogaveis, 11..20 = campistas (NPC) */
 enum { SK_JASON, SK_TOMMY, SK_VANESSA, SK_DEBORAH, SK_REED, SK_AJ, SK_EDDIE, SK_CLAIRE, SK_ROXIE, SK_ARTHUR, SK_LUCAS,
-       SK_CHAD, SK_JENNY, SK_NERD, SK_MARK, SK_SARAH, SK_CHAD2, SK_JENNY2, SK_NERD2, SK_LEADER, SK_TOURIST, SK_N };
+       SK_CHAD, SK_JENNY, SK_NERD, SK_MARK, SK_SARAH, SK_CHAD2, SK_JENNY2, SK_NERD2, SK_LEADER, SK_TOURIST,
+       SK_CHEF, SK_DOCTOR, SK_MECHANIC, SK_SHERIFF, SK_COP, SK_RALPH, SK_N };   /* ultimos 6: NPCs unicos (1 sprite) */
 #define N_PLAYABLE 10
 #define N_NPC 10
 enum { PK_SPRINT = 1, PK_BATT = 2, PK_HEAL = 4, PK_DMG = 8, PK_RESCUE = 16 };
@@ -76,6 +78,9 @@ const Spr *spr_get(int skin, int dir, int frame, int *flip);
 const Spr *spr_named(const char *n);
 const Spr *spr_find(const char *n);                   /* NULL se nao existir */
 const Spr *spr_atk(void);
+const Spr *spr_run(int skin, int look, int i, int *flip);  /* corrida de frente (8 quadros) ou NULL */
+const Spr *spr_fin(int look, int i);                       /* finalizacao do Jason (0..5) ou NULL */
+void draw_menu_art(void);                                  /* arte do acampamento 240x136 */
 const Spr *spr_jatk(int dir, int *flip);              /* ataque do Jason/Pamela por direcao */
 const Spr *spr_patk(int skin, int dir, int *flip);    /* ataque lateral dos sobreviventes (ou NULL) */
 void draw_cover(void);                                /* arte de capa 240x136 */
@@ -106,7 +111,13 @@ void sfx(int id);
 extern int g_music_vol;
 
 /* ---------------- jogo ---------------- */
-enum { M_STORY, M_HUNT, M_MP };
+enum { M_STORY, M_HUNT, M_MP, M_SURVIVE, M_RUSH };
+/* capitulos da historia (um por filme) */
+enum { STG_CAMP, STG_FOREST, STG_BARN, STG_HARBOR, STG_GRAVE, STG_JASONX, N_STAGES };
+#define STAGE_IS_BOSS(s) ((s) >= STG_GRAVE)
+extern const char *STAGE_NAME[N_STAGES];
+extern int g_diff;   /* 0 facil, 1 normal, 2 pesadelo */
+#define MAXJ 3
 enum { A_NONE, A_PLAYER, A_JASON, A_CAMPER, A_REMOTE };
 enum { W_FIST, W_KNIFE, W_AXE, W_BAT, W_CROWBAR, W_PITCHFORK, W_SLEDGE, W_N };
 
@@ -118,6 +129,7 @@ typedef struct {
     int gx, gy;         /* objetivo (tile) da IA */
     int last_rx;        /* remoto: ultimo frame que recebemos pacote */
     int atk_seen;
+    int look, jid, fin_t, run, hidden;   /* forma do Jason, campo da IA, finalizacao, corrida, escondido */
 } Actor;
 
 typedef struct { float x, y; int type, active; } Item;
@@ -148,6 +160,10 @@ typedef struct {
     int spawn_x, spawn_y, jx, jy;
     int cab_n; int cabx[12], caby[12], cabw[12], cabh[12];
     int mp_slot, mp_n;
+    int compass, radio_t, slow_t, boots_t;      /* bussola, radio, armadilha, botas */
+    int round, nrounds, rest_t, wave;           /* desafio dos jasons / sobrevivencia */
+    int shrine, traps_hit, npc_met;
+    char dlg_name[14], dlg_txt[110]; int dlg_t;  /* dialogo de NPC */
 } Game;
 extern Game G;
 extern u8 map[MH][MW];

@@ -25,9 +25,9 @@ int main(){
   gfx_init();
   run("story0 idle",M_STORY,0,SK_TOMMY,30000,0);
   run("story1 idle",M_STORY,1,SK_VANESSA,30000,0);
-  run("boss chris melee",M_STORY,2,SK_TOMMY,12000,2);
-  run("boss ginny melee",M_STORY,2,SK_VANESSA,12000,2);
-  run("boss tommy melee",M_STORY,2,SK_TOMMY,12000,2);
+  run("boss chris melee",M_STORY,STG_GRAVE,SK_TOMMY,12000,2);
+  run("boss ginny melee",M_STORY,STG_GRAVE,SK_VANESSA,12000,2);
+  run("boss tommy melee",M_STORY,STG_GRAVE,SK_TOMMY,12000,2);
   run("hunt jason bot",M_HUNT,0,SK_JASON,15000,1);
   // escape: cheat
   game_start(M_STORY,0,SK_TOMMY); G.obj_have=3; G.a[0].x=G.exit_x; G.a[0].y=G.exit_y+8; Input in=mk(0,0,0); for(int i=0;i<5;i++)game_update(&in); printf("cheat escape result=%d\n",G.result);

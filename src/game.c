@@ -17,14 +17,33 @@ const SkinInfo SKI[SK_N] = {
     { "MARK", 4, 1, 0, 0, 1, "", "" }, { "SARAH", 4, 1, 0, 0, 0, "", "" }, { "CHAD", 4, 1, 0, 0, 1, "", "" },
     { "JENNY", 4, 1, 0, 0, 0, "", "" }, { "NERD", 4, 1, 0, 0, 1, "", "" }, { "MARK", 4, 1, 0, 0, 1, "", "" },
     { "SARAH", 4, 1, 0, 0, 0, "", "" },
+    { "COZINHEIRO", 4, 1, 0, 0, 1, "", "" }, { "DOUTORA", 4, 1, 0, 0, 0, "", "" }, { "MECÂNICO", 4, 1, 0, 0, 1, "", "" },
+    { "XERIFE", 4, 1, 0, 0, 1, "", "" }, { "POLICIAL", 4, 1, 0, 0, 1, "", "" }, { "RALPH", 4, 1, 0, 0, 1, "", "" },
 };
 const char *SKIN_NAME[SK_N] = { "JASON", "TOMMY", "VANESSA", "DEBORAH", "REED", "AJ", "EDDIE", "CLAIRE", "ROXIE", "ARTHUR", "LUCAS",
-    "CHAD", "JENNY", "NERD", "MARK", "SARAH", "CHAD", "JENNY", "NERD", "MARK", "SARAH" };
+    "CHAD", "JENNY", "NERD", "MARK", "SARAH", "CHAD", "JENNY", "NERD", "MARK", "SARAH",
+    "COZINHEIRO", "DOUTORA", "MECÂNICO", "XERIFE", "POLICIAL", "RALPH" };
 const char *JLOOK_NAME[JL_N] = { "CLÁSSICO", "PARTE 2", "PAMELA", "PARTE 3", "PARTE 6", "PARTE 8", "JASON X", "FREDDY VS", "REINÍCIO", "NES", "SEM MÁSCARA", "MORTO-VIVO" };
 int g_hunt_look = 0;
+int g_diff = 1;
+const char *STAGE_NAME[N_STAGES] = { "ACAMPAMENTO", "FLORESTA SOMBRIA", "CELEIRO", "PORTO DE MANHATTAN", "CEMITÉRIO", "LABORATÓRIO" };
+static const float DIFF_JSPD[3] = { 0.90f, 1.0f, 1.12f };
+static const float STAGE_JSPD[N_STAGES] = { 0.74f, 0.88f, 0.90f, 0.94f, 0.95f, 1.0f };
+static const int STORY_LOOK[N_STAGES] = { JL_PAMELA, JL_SACK, JL_PART3, JL_PART8, JL_PART6, JL_X };
+static const int RUSH_LOOK[8] = { JL_SACK, JL_PART3, JL_PART6, JL_PART8, JL_FVJ, JL_REBOOT, JL_UNDEAD, JL_X };
+static const int SURV_LOOK[8] = { JL_CLASSIC, JL_SACK, JL_PART3, JL_PART6, JL_PART8, JL_FVJ, JL_REBOOT, JL_UNMASK };
+typedef struct { int skin; const char *name, *txt; int gift; } NpcInfo;
+static const NpcInfo NPCS[N_STAGES] = {
+    { SK_RALPH, "RALPH", "VOCÊS ESTÃO CONDENADOS! O LAGO GUARDA SANGUE. LEVE ISTO E CUIDADO COM A PAMELA!", I_BATTERY },
+    { SK_COP, "POLICIAL", "A TURMA DA FLORESTA SUMIU. NÃO CORRA SEM MOTIVO E PROCURE O ALTAR NO BARRACO.", I_MEDKIT },
+    { SK_CHEF, "COZINHEIRO", "ACHEI UMA MÁSCARA DE GOLEIRO NO CELEIRO. ELE VAI ATRÁS DELA. FUJA DE PICAPE!", I_HEART },
+    { SK_MECHANIC, "MECÂNICO", "O BOTE SALVA-VIDAS ESTÁ NO FIM DO CAIS. O PORTO ESTÁ CHEIO DE ARMADILHAS!", I_BOOT },
+    { SK_SHERIFF, "XERIFE", "TOMMY ENTERROU ELE, MAS O RAIO TROUXE DE VOLTA. ACABE COM ISSO DE UMA VEZ!", I_MEDKIT },
+    { SK_DOCTOR, "DOUTORA", "ELE VIROU UM CIBORGUE E NÃO SENTE NADA. USE TUDO QUE TIVER E NÃO PARE DE ANDAR!", I_PACK },
+};
 /* vida / velocidade por forma (modo Caçada) */
-static const int JL_HP[JL_N] = { 30, 34, 30, 30, 36, 30, 28, 32, 26, 30, 34, 38 };
-static const float JL_SPD[JL_N] = { 0.88f, 0.84f, 0.88f, 0.90f, 0.82f, 0.90f, 0.95f, 0.86f, 0.98f, 0.90f, 0.84f, 0.80f };
+static const int JL_HP[JL_N] = { 30, 34, 24, 30, 36, 30, 28, 32, 26, 30, 34, 38 };
+static const float JL_SPD[JL_N] = { 0.88f, 0.84f, 0.96f, 0.90f, 0.82f, 0.90f, 0.95f, 0.86f, 0.98f, 0.90f, 0.84f, 0.80f };
 static const int NPC_SKIN[N_NPC] = { SK_CHAD, SK_JENNY, SK_NERD, SK_MARK, SK_SARAH, SK_CHAD2, SK_JENNY2, SK_NERD2, SK_LEADER, SK_TOURIST };
 const char *WEAPON_NAME[W_N] = { "PUNHOS", "FACA", "MACHADO", "TACO", "PÉ DE CABRA", "FORCADO", "MARRETA" };
 static const int W_DMG[W_N] = { 1, 2, 4, 3, 2, 3, 5 };
@@ -33,7 +52,7 @@ static const int W_CD[W_N] = { 20, 17, 40, 27, 13, 30, 46 };
 static const int W_ICON[W_N] = { I_SKULL, I_KNIFE, I_AXE, I_BAT, I_CROWBAR, I_PITCHFORK, I_SLEDGE };
 
 static s16 fieldP[MH][MW];   /* distancia ate o jogador / alvo */
-static s16 fieldJ[MH][MW];   /* campo de patrulha do Jason */
+static s16 fieldJ[MAXJ][MH][MW];   /* campo de patrulha de cada Jason */
 static int fieldP_t = 0;
 static int qx[MW * MH], qy[MW * MH];
 
@@ -108,6 +127,11 @@ static int follow_field(Actor *a, s16 f[MH][MW], float spd, int flee)
 static void kill_actor(Actor *t)
 {
     t->alive = 0; t->dead_t = 0; sfx(SFX_DEATH);
+    if (t->kind == A_CAMPER || t->kind == A_PLAYER) {      /* o Jason mais proximo faz a finalizacao */
+        Actor *best = NULL; float bd = 50;
+        for (int i = 0; i < G.na; i++) { Actor *j = &G.a[i]; if (j == t || !j->alive || j->skin != SK_JASON) continue; float d = dist(j, t); if (d < bd) { bd = d; best = j; } }
+        if (best) best->fin_t = 72;
+    }
     if (t->kind == A_CAMPER) { G.kills++; G.score += 500; char b[40]; sprintf(b, "VÍTIMA %d/%d", G.kills, G.total_campers); say(b); }
 }
 void game_hurt(Actor *t, int dmg, float sx, float sy)
@@ -170,7 +194,7 @@ static int find_spot(int cab, int *ox, int *oy)
 {
     for (int tries = 0; tries < 200; tries++) {
         int x, y;
-        if (cab >= 0) { x = G.cabx[cab] + 1 + rnd(G.cabw[cab] - 2); y = G.caby[cab] + 1 + rnd(G.cabh[cab] - 2); if (map[y][x] != T_FLOOR) continue; }
+        if (cab >= 0) { x = G.cabx[cab] + 1 + rnd(G.cabw[cab] - 2); y = G.caby[cab] + 1 + rnd(G.cabh[cab] - 2); int ft = map[y][x]; if (ft != T_FLOOR && ft != T_FLOOR2 && ft != T_CHECKER && ft != T_FLOOR3) continue; }
         else {
             x = 3 + rnd(map_w - 6); y = 3 + rnd(map_h - 6);
             int t = map[y][x]; if (t != T_GRASS && t != T_GRASS2 && t != T_DIRT && t != T_LEAVES && t != T_FLOWERS && t != T_SAND && t != T_COBBLE) continue;
@@ -184,12 +208,15 @@ static int find_spot(int cab, int *ox, int *oy)
     }
     return 0;
 }
+static int obj_item(void) { static const int t[4] = { I_KEY, I_GAS, I_FUSE, I_KEYCARD }; return t[G.stage >= 0 && G.stage < 4 ? G.stage : 0]; }
+static int jboss(void) { return (G.mode == M_STORY && STAGE_IS_BOSS(G.stage)) || G.mode == M_RUSH; }
+
 static void place_items(int objective)
 {
     int x, y;
     rnd_seed(G.seed * 31 + 5);
     G.ni = 0;
-    int objtype = G.stage == 0 ? I_KEY : I_GAS;
+    int objtype = obj_item();
     if (objective > 0 && G.cab_n > 0) {
         int used[12] = { 0 };
         for (int k = 0; k < objective; k++) {
@@ -199,12 +226,17 @@ static void place_items(int objective)
             if (find_spot(c, &x, &y)) add_item(objtype, x, y);
         }
     }
-    static const int ex[] = { I_BATTERY, I_BATTERY, I_MEDKIT, I_MEDKIT, I_KNIFE, I_AXE, I_BAT, I_BATTERY, I_MEDKIT, I_CROWBAR, I_PITCHFORK, I_SLEDGE, I_BATTERY, I_MEDKIT };
-    int n = G.cab_n ? 14 : 12;
+    static const int ex[] = { I_BATTERY, I_BATTERY, I_MEDKIT, I_MEDKIT, I_KNIFE, I_AXE, I_BAT, I_BATTERY, I_MEDKIT, I_CROWBAR, I_PITCHFORK, I_SLEDGE, I_BATTERY, I_MEDKIT, I_BOOT, I_PACK };
+    static const int ox[] = { I_MEDKIT, I_MEDKIT, I_MEDKIT, I_BATTERY, I_BATTERY, I_AXE, I_BAT, I_KNIFE, I_MEDKIT, I_BATTERY, I_SLEDGE, I_PITCHFORK, I_BOOT, I_PACK };
+    int n = G.cab_n ? 16 : 14;
     for (int i = 0; i < n; i++) {
-        int type = G.cab_n ? ex[i] : (int[]){ I_MEDKIT, I_MEDKIT, I_MEDKIT, I_BATTERY, I_BATTERY, I_AXE, I_BAT, I_KNIFE, I_MEDKIT, I_BATTERY, I_SLEDGE, I_PITCHFORK }[i];
-        int cab = (G.cab_n && i < 6) ? rnd(G.cab_n) : -1;
+        int type = G.cab_n ? ex[i] : ox[i];
+        int cab = (G.cab_n && i < 7) ? rnd(G.cab_n) : -1;
         if (find_spot(cab, &x, &y)) add_item(type, x, y);
+    }
+    if (G.mode == M_STORY && objective > 0) {
+        if (find_spot(-1, &x, &y)) add_item(I_COMPASS, x, y);
+        if (G.stage >= STG_BARN && find_spot(-1, &x, &y)) add_item(I_RADIO, x, y);
     }
     if (G.mode != M_HUNT) {
         static const int col[] = { I_LOCKET, I_VHS, I_TROPHY, I_MASK };
@@ -221,43 +253,77 @@ void setup_counselor(Actor *p, int skin)
 }
 
 static int boss_half;
+static int rush_hp(int r) { return 24 + 5 * r + (r == 7 ? 8 : 0); }
+static float rush_spd(int r) { return 0.88f + 0.035f * r; }
+
+static Actor *spawn_jason(int look, float x, float y, int hp, float spdf)
+{
+    int n = 0;
+    for (int i = 0; i < G.na; i++) if (G.a[i].kind == A_JASON) n++;
+    Actor *j = new_actor(A_JASON, SK_JASON, x, y);
+    j->look = look; j->hp = j->maxhp = hp; j->spd = spdf; j->jid = n % MAXJ; j->state = 0; j->gx = -1;
+    return j;
+}
+static void place_npc(int stage)
+{
+    int x, y;
+    for (int k = 0; k < 60; k++) {
+        if (!find_spot(-1, &x, &y)) break;
+        float dx = x * TS - G.spawn_x, dy = y * TS - G.spawn_y;
+        if (dx * dx + dy * dy > 70 * 70 && dx * dx + dy * dy < 230 * 230) {
+            Actor *n = new_actor(A_CAMPER, NPCS[stage].skin, x * TS + 8, y * TS + 14);
+            n->state = 98; n->hp = n->maxhp = 99; return;
+        }
+    }
+    int tx = G.spawn_x / TS + 3, ty = G.spawn_y / TS - 1;
+    if (!tile_blocked(tx, ty)) { Actor *n = new_actor(A_CAMPER, NPCS[stage].skin, tx * TS + 8, ty * TS + 14); n->state = 98; n->hp = n->maxhp = 99; }
+}
+
 void game_start(int mode, int stage, int skin)
 {
     int keep_sel = G.char_sel, keep_mp = G.mp_map;
     memset(&G, 0, sizeof G);
     G.char_sel = keep_sel; G.mp_map = keep_mp;
+    if (mode == M_RUSH) stage = STG_GRAVE;
+    if (stage < 0 || stage >= N_STAGES) stage = 0;
     G.mode = mode; G.stage = stage;
-    g_jlook = mode == M_STORY ? (stage == 0 ? JL_PAMELA : stage == 1 ? JL_SACK : JL_CLASSIC) : (mode == M_HUNT ? g_hunt_look : 0);
+    float dj = DIFF_JSPD[g_diff];
+    g_jlook = mode == M_STORY ? STORY_LOOK[stage] : (mode == M_HUNT ? g_hunt_look : (mode == M_RUSH ? RUSH_LOOK[0] : 0));
     boss_half = 0;
-    G.seed = (mode == M_HUNT) ? (int)(rnd32() % 9999) + 1 : (mode == M_STORY ? 13 + stage * 7 : G.mp_map);
+    G.seed = (mode == M_HUNT || mode == M_SURVIVE) ? (int)(rnd32() % 9999) + 1 : (mode == M_STORY ? 13 + stage * 7 : (mode == M_RUSH ? 77 : G.mp_map));
     G.battery_x100 = 10000; G.stamina_x100 = 10000; G.flash_on = 1; G.pl = 0;
     map_gen(stage, G.seed);
-    G.exit_x = (stage == 2) ? -999 : G.exit_x;
+    G.exit_x = STAGE_IS_BOSS(stage) ? -999 : G.exit_x;
     G.weapons = 1 << W_FIST;
     rnd_seed(G.seed * 17 + 1);
     if (mode == M_STORY) {
-        G.obj_need = stage < 2 ? 3 : 0;
+        int boss = STAGE_IS_BOSS(stage);
+        G.obj_need = boss ? 0 : 3;
         place_items(G.obj_need);
         Actor *p = new_actor(A_PLAYER, skin, G.spawn_x, G.spawn_y);
         setup_counselor(p, skin);
         G.weapons |= 1 << p->weapon;
-        Actor *j = new_actor(A_JASON, SK_JASON, G.jx, G.jy);
-        j->hp = j->maxhp = stage == 2 ? 36 : 999; G.jason_idx = G.na - 1;
-        j->state = stage == 2 ? 1 : 0; j->gx = -1;
-        if (stage < 2) for (int i = 0; i < 3 - stage; i++) {
-            int x, y;
-            if (find_spot(G.cab_n ? rnd(G.cab_n) : -1, &x, &y)) {
-                Actor *c = new_actor(A_CAMPER, NPC_SKIN[(stage * 3 + i * 4) % N_NPC], x * TS + 8, y * TS + 14);
-                c->state = 99; /* cativo */
+        Actor *j = spawn_jason(g_jlook, G.jx, G.jy, boss ? (stage == STG_GRAVE ? 44 : 64) : 999, dj);
+        G.jason_idx = G.na - 1;
+        j->state = boss ? 1 : 0;
+        if (!boss) {
+            static const int ncap[4] = { 3, 2, 2, 2 };
+            for (int i = 0; i < ncap[stage]; i++) {
+                int x, y;
+                if (find_spot(G.cab_n ? rnd(G.cab_n) : -1, &x, &y)) {
+                    Actor *c = new_actor(A_CAMPER, NPC_SKIN[(stage * 3 + i * 4) % N_NPC], x * TS + 8, y * TS + 14);
+                    c->state = 99; /* cativo */
+                }
             }
         }
+        place_npc(stage);
         G.time_left = 0;
         G.is_jason_player = 0;
-        if (stage == 2) say("DERROTE O JASON!");
     } else if (mode == M_HUNT) {
         place_items(0);
         G.ni = 0;
         Actor *p = new_actor(A_PLAYER, SK_JASON, G.spawn_x, G.spawn_y);
+        p->look = g_jlook;
         p->hp = p->maxhp = JL_HP[g_jlook]; p->spd = JL_SPD[g_jlook]; G.jason_idx = 0; G.is_jason_player = 1;
         G.total_campers = 7;
         for (int i = 0; i < G.total_campers; i++) {
@@ -267,59 +333,82 @@ void game_start(int mode, int stage, int skin)
             Actor *c = new_actor(A_CAMPER, NPC_SKIN[(i * 3 + stage) % N_NPC], x * TS + 8, y * TS + 14);
             c->maxhp = c->hp = 3 + (i % 3 == 2); c->armed = (i % 2 == 0); c->spd = 0.95f; c->state = 0;
         }
-        G.time_left = 60 * 60 * 4;
+        G.time_left = 60 * 60 * (g_diff == 0 ? 5 : (g_diff == 1 ? 4 : 3));
+    } else if (mode == M_SURVIVE) {
+        place_items(0);
+        Actor *p = new_actor(A_PLAYER, skin, G.spawn_x, G.spawn_y);
+        setup_counselor(p, skin);
+        G.weapons |= 1 << p->weapon;
+        g_jlook = SURV_LOOK[rnd(8)];
+        spawn_jason(g_jlook, G.jx, G.jy, 999, dj * 0.96f);
+        G.jason_idx = G.na - 1;
+        G.time_left = G.nrounds = 60 * 60 * (g_diff == 0 ? 4 : (g_diff == 1 ? 5 : 6));
+        G.is_jason_player = 0;
+        say("SOBREVIVA ATÉ O AMANHECER");
+    } else if (mode == M_RUSH) {
+        place_items(0);
+        Actor *p = new_actor(A_PLAYER, skin, G.spawn_x, G.spawn_y);
+        setup_counselor(p, skin);
+        G.weapons |= 1 << p->weapon;
+        Actor *j = spawn_jason(RUSH_LOOK[0], G.jx, G.jy, rush_hp(0), rush_spd(0) * dj);
+        G.jason_idx = G.na - 1; j->state = 1;
+        G.nrounds = 8; G.round = 0; G.is_jason_player = 0;
+        say("ROUND 1: JASON PARTE 2");
     } else {
         place_items(0);
         G.is_jason_player = 0;
     }
     G.msg_t = 0;
     if (mode == M_STORY) {
-        static const char *intro[3] = { "ENCONTRE 3 CHAVES", "ENCONTRE 3 GALÕES DE GÁS", "" };
-        if (intro[stage][0]) say(intro[stage]);
+        static const char *intro[N_STAGES] = { "ENCONTRE 3 CHAVES", "ENCONTRE 3 GALÕES DE GÁS", "ENCONTRE 3 FUSÍVEIS", "ENCONTRE 3 CARTÕES DE ACESSO", "DERROTE O JASON!", "DESTRUA O CIBORGUE!" };
+        say(intro[stage]);
     }
-    music(stage == 2 && mode == M_STORY ? SONG_BOSS : SONG_STAGE);
+    music(jboss() ? SONG_BOSS : SONG_STAGE);
 }
 
 /* ----------------------------------------------------------- IA do Jason */
 static void jason_ai(Actor *j, Actor *p)
 {
-    int boss = G.stage == 2 && G.mode == M_STORY;
+    int boss = jboss();
+    s16 (*fj)[MW] = fieldJ[j->jid % MAXJ];
+    if (j->fin_t > 30) { j->moving = 0; j->run = 0; return; }
     if (j->stun > 0) { j->stun--; move_actor(j, j->kx, j->ky); j->kx *= 0.8f; j->ky *= 0.8f; return; }
     if (j->hurt_t > 0) j->hurt_t--;
     if (j->atk_cd > 0) j->atk_cd--;
     float d = p->alive ? dist(j, p) : 9999;
-    float spd_base = boss ? (j->hp * 2 < j->maxhp ? 1.12f : 0.95f) : (G.stage == 0 ? 0.74f : 0.88f);
+    float base = boss ? (j->hp * 2 < j->maxhp ? 1.12f : 0.95f) : (G.mode == M_SURVIVE ? 0.86f : STAGE_JSPD[G.stage]);
+    float spd_base = base * j->spd;
     float sight = boss ? 9999 : (G.flash_on ? 150.f : 95.f);
-    if (G.stage == 1) sight += 20;
-    j->moving = 0;
+    if (G.stage == STG_FOREST) sight += 20;
+    if (p->hidden && !boss) sight = 26;
+    int dmg = g_diff == 2 ? 2 : 1;
+    j->moving = 0; j->run = 0;
     if (j->state == 2) { /* ataque preparado */
         j->st_t--; j->dir = dir_from(p->x - j->x, p->y - j->y, j->dir);
         if (j->st_t <= 0) {
             sfx(SFX_SLASH);
-            if (p->alive && dist(j, p) < 30) game_hurt(p, 1, j->x, j->y);
-            j->atk_cd = boss ? 50 : 70; j->state = 1; j->st_t = 0;
+            if (p->alive && dist(j, p) < 30) game_hurt(p, dmg, j->x, j->y);
+            j->atk_cd = (boss ? 50 : 70) * (g_diff == 0 ? 13 : 10) / 10; j->state = 1; j->st_t = 0;
         }
         return;
     }
     if (j->state == 3) { /* investida */
         j->st_t--;
-        float vx = p->x - j->x, vy = p->y - j->y, l = sqrtf(vx * vx + vy * vy) + 0.01f;
-        if (j->st_t > 6) { move_actor(j, j->kx, j->ky); j->moving = 1; }
-        (void)vx; (void)vy; (void)l;
+        if (j->st_t > 6) { move_actor(j, j->kx, j->ky); j->moving = 1; j->run = 1; }
         if (j->st_t <= 0) { j->state = 1; j->atk_cd = 80; }
         if (p->alive && dist(j, p) < 22) { j->state = 2; j->st_t = 8; }
         return;
     }
     if (d < sight && p->alive) { if (j->state == 0) { j->state = 1; sfx(SFX_KIKI); } j->st_t = 0; }
     if (j->state == 1) {
-        if (d > sight * 1.6f && !boss) { if (++j->st_t > 300) { j->state = 0; j->gx = -1; } }
+        if (d > sight * 1.6f && !boss) { j->st_t += p->hidden ? 6 : 1; if (j->st_t > 300) { j->state = 0; j->gx = -1; } }
         if (!p->alive) { j->state = 0; return; }
         if (d < 26 && j->atk_cd <= 0) { j->state = 2; j->st_t = boss ? 16 : 22; return; }
         if (boss && d > 60 && d < 130 && j->atk_cd <= 0 && rnd(60) == 0) {
             float vx = p->x - j->x, vy = p->y - j->y, l = sqrtf(vx * vx + vy * vy) + 0.01f;
             j->kx = vx / l * 2.6f; j->ky = vy / l * 2.6f; j->state = 3; j->st_t = 24; j->dir = dir_from(vx, vy, j->dir); return;
         }
-        j->moving = 1;
+        j->moving = 1; j->run = 1;
         if (d < 60) {
             float vx = p->x - j->x, vy = p->y - j->y, l = sqrtf(vx * vx + vy * vy) + 0.01f;
             j->dir = dir_from(vx, vy, j->dir);
@@ -327,16 +416,16 @@ static void jason_ai(Actor *j, Actor *p)
         } else follow_field(j, fieldP, spd_base, 0);
     } else {
         /* patrulha */
-        float spd = 0.5f;
+        float spd = 0.5f * (j->spd > 0 ? j->spd : 1.0f);
         int tx = (int)(j->x / TS), ty = (int)((j->y - 1) / TS);
         if (j->gx < 0 || (abs(tx - j->gx) + abs(ty - j->gy) < 2) || ++j->st_t > 900) {
             for (int k = 0; k < 100; k++) {
                 int gx = 3 + rnd(map_w - 6), gy = 3 + rnd(map_h - 6);
                 if (!tile_blocked(gx, gy) && map[gy][gx] != T_DOCK) { j->gx = gx; j->gy = gy; break; }
             }
-            bfs(fieldJ, j->gx, j->gy); j->st_t = 0;
+            bfs(fj, j->gx, j->gy); j->st_t = 0;
         }
-        j->moving = follow_field(j, fieldJ, spd, 0);
+        j->moving = follow_field(j, fj, spd, 0);
         if (!j->moving && ++j->st_t > 40) { j->gx = -1; }
     }
 }
@@ -348,7 +437,7 @@ static void camper_ai(Actor *c, Actor *p)
     if (c->flash > 0) c->flash--;
     if (c->atk_cd > 0) c->atk_cd--;
     if (c->stun > 0) { c->stun--; move_actor(c, c->kx, c->ky); c->kx *= 0.8f; c->ky *= 0.8f; return; }
-    c->moving = 0;
+    c->moving = 0; c->run = 0;
     float d = p->alive ? dist(c, p) : 9999;
     if (c->state == 2) { /* ataque do campista */
         if (--c->st_t <= 0) { if (dist(c, p) < 26 && p->alive) game_hurt(p, 2, c->x, c->y); c->state = 0; c->atk_cd = 70; sfx(SFX_SLASH); }
@@ -359,7 +448,7 @@ static void camper_ai(Actor *c, Actor *p)
         int tx = (int)(c->x / TS), ty = (int)((c->y - 1) / TS);
         int here = (tx >= 0 && ty >= 0 && tx < map_w && ty < map_h) ? fieldP[ty][tx] : 0;
         int moved = follow_field(c, fieldP, spd, 1);
-        c->moving = moved;
+        c->moving = moved; c->run = moved;
         if (!moved || (here < 3)) {
             /* encurralado: luta se armado */
             if (c->armed && d < 24 && c->atk_cd <= 0) { c->state = 2; c->st_t = 16; c->dir = dir_from(p->x - c->x, p->y - c->y, c->dir); }
@@ -389,7 +478,10 @@ static void update_player(Actor *p, const Input *in)
     if (l > 1) { ix /= l; iy /= l; }
     int sprint = 0;
     if (l > 0.1f && (in->held & BTN_O) && G.stamina_x100 > 200) sprint = 1;
+    p->run = sprint;
     float spd = p->spd * (sprint ? (p->skin == SK_JASON ? 1.7f : 1.6f) : 1.0f);
+    if (G.slow_t > 0) { G.slow_t--; spd *= 0.55f; }
+    if (G.boots_t > 0) { G.boots_t--; spd *= 1.22f; }
     if (sprint) G.stamina_x100 -= (SKI[p->skin].perk & PK_SPRINT) ? 28 : 42; else if (G.stamina_x100 < 10000) G.stamina_x100 += (l > 0.1f ? 18 : 40);
     if (G.stamina_x100 < 0) G.stamina_x100 = 0;
     p->moving = 0;
@@ -401,6 +493,11 @@ static void update_player(Actor *p, const Input *in)
     }
     move_actor(p, p->kx, p->ky); p->kx *= 0.8f; p->ky *= 0.8f;
     if (p->moving) p->anim += sprint ? 2 : 1;
+    p->hidden = 0;
+    if (p->skin != SK_JASON && !p->moving && p->atk_t <= 0) {
+        int tx = (int)(p->x / TS), ty = (int)((p->y - 1) / TS);
+        if (tx >= 0 && ty >= 0 && tx < map_w && ty < map_h && (map[ty][tx] == T_TALL || map[ty][tx] == T_FERN)) p->hidden = 1;
+    }
     /* ataque */
     if ((in->pressed & BTN_X) && p->atk_cd <= 0) {
         p->atk_t = 16; p->atk_cd = p->skin == SK_JASON ? 22 : W_CD[p->weapon]; sfx(SFX_SLASH);
@@ -421,44 +518,131 @@ static void update_player(Actor *p, const Input *in)
     }
 }
 
+static void trap_check(Actor *a)
+{
+    int tx = (int)(a->x / TS), ty = (int)((a->y - 3) / TS);
+    if (tx < 0 || ty < 0 || tx >= map_w || ty >= map_h || map[ty][tx] != T_TRAP) return;
+    if (a->kind != A_PLAYER && a->kind != A_JASON) return;
+    map[ty][tx] = T_TRAPOPEN; sfx(SFX_HURT); G.shake = 10;
+    if (a->kind == A_PLAYER) {
+        if (a->skin == SK_JASON) { a->hurt_t = 0; game_hurt(a, 2, a->x, a->y + 1); G.slow_t = 120; say("ARMADILHA! -2"); }
+        else { a->hurt_t = 0; game_hurt(a, 1, a->x, a->y + 1); G.slow_t = 150; G.traps_hit++; say("ARMADILHA! -1 VIDA"); }
+    } else { a->stun = 150; a->hurt_t = 10; G.score += 150; say("JASON PEGO NA ARMADILHA!"); }
+}
+
+/* aplica o efeito de um item. devolve 0 se nao pegou (ex.: curativos cheios) */
+static int apply_item(Actor *p, int type)
+{
+    char b[40];
+    switch (type) {
+    case I_KEY: case I_GAS: case I_FUSE: case I_KEYCARD:
+        G.obj_have++; G.score += 100; {
+            static const char *kl[2][3] = { { "CHAVE 1/3: ELA ESTÁ AQUI", "CHAVE 2/3: CORRA, CORRA!", "CHAVE 3/3: VÁ AO CARRO" },
+                                            { "GÁS 1/3: CHEIRO DE MORTE", "GÁS 2/3: ELE ESTÁ PERTO", "GÁS 3/3: VÁ AO BARCO" } };
+            if (G.mode == M_STORY && G.stage < 2 && G.obj_have >= 1 && G.obj_have <= 3) strcpy(b, kl[G.stage][G.obj_have - 1]);
+            else sprintf(b, "%s %d/%d", type == I_KEY ? "CHAVE" : type == I_GAS ? "GÁS" : type == I_FUSE ? "FUSÍVEL" : "CARTÃO", G.obj_have, G.obj_need);
+        } say(b); sfx(SFX_PICK); return 1;
+    case I_BATTERY: G.battery_x100 += 5000; if (G.battery_x100 > 10000) G.battery_x100 = 10000; say("BATERIA +50%"); sfx(SFX_PICK); return 1;
+    case I_MEDKIT: if (G.medkits >= (g_diff == 0 ? 5 : (g_diff == 1 ? 3 : 2))) return 0; G.medkits++; say("CURATIVO (QUADRADO)"); sfx(SFX_PICK); return 1;
+    case I_HEART: p->hp += 2; if (p->hp > p->maxhp) p->hp = p->maxhp; say("VIDA +2"); sfx(SFX_HEAL); return 1;
+    case I_KNIFE: G.weapons |= 1 << W_KNIFE; if (p->weapon < W_KNIFE) p->weapon = W_KNIFE; say("FACA!"); sfx(SFX_PICK); return 1;
+    case I_AXE: G.weapons |= 1 << W_AXE; p->weapon = W_AXE; say("MACHADO!"); sfx(SFX_PICK); return 1;
+    case I_BAT: G.weapons |= 1 << W_BAT; if (p->weapon == W_FIST) p->weapon = W_BAT; say("TACO!"); sfx(SFX_PICK); return 1;
+    case I_CROWBAR: G.weapons |= 1 << W_CROWBAR; if (p->weapon == W_FIST) p->weapon = W_CROWBAR; say("PÉ DE CABRA!"); sfx(SFX_PICK); return 1;
+    case I_PITCHFORK: G.weapons |= 1 << W_PITCHFORK; if (p->weapon == W_FIST) p->weapon = W_PITCHFORK; say("FORCADO! ALCANCE LONGO"); sfx(SFX_PICK); return 1;
+    case I_SLEDGE: G.weapons |= 1 << W_SLEDGE; if (p->weapon == W_FIST) p->weapon = W_SLEDGE; say("MARRETA! LENTA E FORTE"); sfx(SFX_PICK); return 1;
+    case I_LOCKET: G.score += 250; say("MEDALHÃO DA PAMELA +250"); sfx(SFX_PICK); return 1;
+    case I_VHS: G.score += 250; say("FITA VHS +250"); sfx(SFX_PICK); return 1;
+    case I_TROPHY: G.score += 400; say("TROFÉU DO ACAMPAMENTO +400"); sfx(SFX_PICK); return 1;
+    case I_MASK: G.score += 300; say("MÁSCARA DE GOLEIRO +300"); sfx(SFX_PICK); return 1;
+    case I_COMPASS: G.compass = 1; say("BÚSSOLA: SIGA A SETA"); sfx(SFX_PICK); return 1;
+    case I_BOOT: G.stamina_x100 = 10000; G.boots_t = 900; say("BOTAS! MAIS RÁPIDO"); sfx(SFX_PICK); return 1;
+    case I_PACK: if (G.medkits < 5) G.medkits++; G.battery_x100 += 3000; if (G.battery_x100 > 10000) G.battery_x100 = 10000; say("MOCHILA: CURATIVO E BATERIA"); sfx(SFX_PICK); return 1;
+    case I_RADIO: G.radio_t = 1500; say("RÁDIO: JASON LOCALIZADO"); sfx(SFX_PICK); return 1;
+    }
+    return 1;
+}
+
 static void pickups(Actor *p)
 {
     if (G.mode == M_HUNT || p->skin == SK_JASON) return;
+    /* altar da Pamela (segredo) */
+    if (!G.shrine) {
+        int tx = (int)(p->x / TS), ty = (int)((p->y - 6) / TS);
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
+            if (tx + dx >= 0 && ty + dy >= 0 && tx + dx < map_w && ty + dy < map_h && map[ty + dy][tx + dx] == T_SHRINE) {
+                G.shrine = 1; G.score += 500; if (p->hp < p->maxhp) p->hp++;
+                say("ALTAR DA PAMELA +500"); sfx(SFX_KIKI);
+            }
+    }
     for (int i = 0; i < G.ni; i++) {
         Item *it = &G.it[i];
         if (!it->active) continue;
         float dx = it->x - p->x, dy = it->y - (p->y - 6);
         if (dx * dx + dy * dy > 13 * 13) continue;
-        char b[40];
-        switch (it->type) {
-        case I_KEY: case I_GAS: case I_FUSE:
-            G.obj_have++; G.score += 100; {
-                static const char *kl[2][3] = { { "CHAVE 1/3: ELA ESTÁ AQUI", "CHAVE 2/3: CORRA, CORRA!", "CHAVE 3/3: VÁ AO CARRO" },
-                                                { "GÁS 1/3: CHEIRO DE MORTE", "GÁS 2/3: ELE ESTÁ PERTO", "GÁS 3/3: VÁ AO BARCO" } };
-                if (G.mode == M_STORY && G.stage < 2 && G.obj_have >= 1 && G.obj_have <= 3) strcpy(b, kl[G.stage][G.obj_have - 1]);
-                else sprintf(b, "%s %d/%d", it->type == I_KEY ? "CHAVE" : "GÁS", G.obj_have, G.obj_need);
-            } say(b); sfx(SFX_PICK); break;
-        case I_BATTERY: G.battery_x100 += 5000; if (G.battery_x100 > 10000) G.battery_x100 = 10000; say("BATERIA +50%"); sfx(SFX_PICK); break;
-        case I_MEDKIT: if (G.medkits >= 3) continue; G.medkits++; say("CURATIVO (QUADRADO)"); sfx(SFX_PICK); break;
-        case I_KNIFE: G.weapons |= 1 << W_KNIFE; if (p->weapon < W_KNIFE) p->weapon = W_KNIFE; say("FACA!"); sfx(SFX_PICK); break;
-        case I_AXE: G.weapons |= 1 << W_AXE; p->weapon = W_AXE; say("MACHADO!"); sfx(SFX_PICK); break;
-        case I_BAT: G.weapons |= 1 << W_BAT; if (p->weapon == W_FIST) p->weapon = W_BAT; say("TACO!"); sfx(SFX_PICK); break;
-        case I_CROWBAR: G.weapons |= 1 << W_CROWBAR; if (p->weapon == W_FIST) p->weapon = W_CROWBAR; say("PÉ DE CABRA!"); sfx(SFX_PICK); break;
-        case I_PITCHFORK: G.weapons |= 1 << W_PITCHFORK; if (p->weapon == W_FIST) p->weapon = W_PITCHFORK; say("FORCADO! ALCANCE LONGO"); sfx(SFX_PICK); break;
-        case I_SLEDGE: G.weapons |= 1 << W_SLEDGE; if (p->weapon == W_FIST) p->weapon = W_SLEDGE; say("MARRETA! LENTA E FORTE"); sfx(SFX_PICK); break;
-        case I_LOCKET: G.score += 250; say("MEDALHÃO DA PAMELA +250"); sfx(SFX_PICK); break;
-        case I_VHS: G.score += 250; say("FITA VHS +250"); sfx(SFX_PICK); break;
-        case I_TROPHY: G.score += 400; say("TROFÉU DO ACAMPAMENTO +400"); sfx(SFX_PICK); break;
-        case I_MASK: G.score += 300; say("MÁSCARA DE GOLEIRO +300"); sfx(SFX_PICK); break;
-        }
+        if (!apply_item(p, it->type)) continue;
         it->active = 0;
     }
+}
+
+static void dlg_start(const char *name, const char *txt)
+{
+    strncpy(G.dlg_name, name, sizeof G.dlg_name - 1); G.dlg_name[sizeof G.dlg_name - 1] = 0;
+    strncpy(G.dlg_txt, txt, sizeof G.dlg_txt - 1); G.dlg_txt[sizeof G.dlg_txt - 1] = 0;
+    G.dlg_t = 480;
+}
+static void npc_update(Actor *a, Actor *p)
+{
+    if (a->armed || !p->alive || dist(a, p) > 28) return;
+    a->armed = 1; G.npc_met++;
+    const NpcInfo *n = &NPCS[G.stage < N_STAGES ? G.stage : 0];
+    dlg_start(n->name, n->txt);
+    apply_item(p, n->gift); G.score += 150; sfx(SFX_OK);
+}
+
+static void survive_spawn(void)
+{
+    static const int wl[3] = { JL_PART6, JL_X, JL_UNDEAD };
+    Actor *p = &G.a[G.pl];
+    float cx[3] = { (float)G.jx, (float)(map_w * TS - G.jx), (float)G.jx }, cy[3] = { (float)G.jy, (float)(map_h * TS - G.jy), (float)(map_h * TS - G.jy) };
+    for (int k = 0; k < 3; k++) {
+        float dx = cx[k] - p->x, dy = cy[k] - p->y;
+        if (dx * dx + dy * dy < 170 * 170 || solid_at(cx[k], cy[k])) continue;
+        spawn_jason(wl[G.wave % 3], cx[k], cy[k], 999, DIFF_JSPD[g_diff] * (0.9f + 0.05f * G.wave));
+        G.wave++; say("OUTRO JASON CHEGOU!"); sfx(SFX_THUNDER); G.shake = 14; return;
+    }
+}
+static void rush_round_start(void)
+{
+    Actor *j = &G.a[G.jason_idx], *p = &G.a[G.pl];
+    int r = G.round;
+    j->alive = 1; j->dead_t = 0; j->look = RUSH_LOOK[r]; g_jlook = j->look;
+    j->hp = j->maxhp = rush_hp(r); j->spd = rush_spd(r) * DIFF_JSPD[g_diff];
+    j->state = 1; j->stun = 0; j->atk_cd = 70; j->fin_t = 0; j->hurt_t = 0; j->x = (float)G.jx; j->y = (float)G.jy;
+    boss_half = 0;
+    (void)p;
+    char b[40]; sprintf(b, "ROUND %d: %s", r + 1, JLOOK_NAME[j->look]); say(b); sfx(SFX_THUNDER); G.shake = 16;
+}
+static void rush_round_end(void)
+{
+    Actor *p = &G.a[G.pl];
+    int x, y;
+    G.score += 1000 + 300 * G.round; G.round++;
+    if (G.round >= G.nrounds) { say("VOCÊ VENCEU TODOS!"); return; }
+    G.rest_t = 360;
+    p->hp += 2; if (p->hp > p->maxhp) p->hp = p->maxhp;
+    G.battery_x100 = 10000; if (G.medkits < 3) G.medkits++;
+    for (int k = 0; k < 2; k++) if (find_spot(-1, &x, &y)) add_item(k ? I_BATTERY : I_MEDKIT, x, y);
+    say("ROUND CLEAR! RESPIRE...");
 }
 
 void game_update(const Input *in)
 {
     G.frame++;
     Actor *p = &G.a[G.pl];
+    if (p->fin_t > 0) p->fin_t--;
+    if (G.dlg_t > 0) G.dlg_t--;
+    if (G.radio_t > 0) G.radio_t--;
     if (G.msg_t > 0) G.msg_t--;
     if (G.shake > 0) G.shake--;
     if (in->pressed & BTN_SEL) G.show_map = !G.show_map;
@@ -468,6 +652,7 @@ void game_update(const Input *in)
     }
     update_player(p, in);
     pickups(p);
+    trap_check(p);
     G.chase = 0;
     float nearest = 9999;
     for (int i = 0; i < G.na; i++) {
@@ -477,14 +662,17 @@ void game_update(const Input *in)
         if (!a->alive) { a->dead_t++; continue; }
         if (a->kind == A_JASON) {
             jason_ai(a, p);
-            if (G.mode == M_STORY && G.stage == 2 && !boss_half && a->hp * 2 < a->maxhp) { boss_half = 1; say("ELE NÃO SENTE DOR!"); G.shake = 20; sfx(SFX_THUNDER); }
+            trap_check(a);
+            if (a->fin_t > 0) a->fin_t--;
+            if (jboss() && !boss_half && a->alive && a->hp * 2 < a->maxhp) { boss_half = 1; say("ELE NÃO SENTE DOR!"); G.shake = 20; sfx(SFX_THUNDER); }
             if (a->flash > 0) a->flash--;
             float d = p->alive ? dist(a, p) : 9999;
             if (d < nearest) nearest = d;
             if (a->state == 1 || a->state == 2 || a->state == 3) G.chase = 1;
             if (a->moving) a->anim++;
         } else if (a->kind == A_CAMPER) {
-            if (a->state == 99) {
+            if (a->state == 98) { a->anim++; npc_update(a, p); }
+            else if (a->state == 99) {
                 a->anim++;
                 if (G.a[G.pl].alive && dist(a, p) < 16) {
                     a->alive = 0; a->kind = A_NONE; G.rescued++; G.score += 300;
@@ -507,7 +695,7 @@ void game_update(const Input *in)
         if (G.frame % (nearest < 60 ? 28 : 50) == 0) sfx(SFX_HEART);
         if (G.frame % 170 == 0 && G.mode == M_STORY) sfx(SFX_KIKI);
     }
-    if (G.stage != 2 || G.mode != M_STORY) music(G.mode == M_MP && !G.is_jason_player ? (G.chase ? SONG_CHASE : SONG_STAGE) : (G.chase ? SONG_CHASE : SONG_STAGE));
+    if (!jboss()) music(G.mode == M_MP && !G.is_jason_player ? (G.chase ? SONG_CHASE : SONG_STAGE) : (G.chase ? SONG_CHASE : SONG_STAGE));
 
     if (G.mode == M_MP) { mp_game_tick(); goto camera; }
 
@@ -515,10 +703,11 @@ void game_update(const Input *in)
     if (G.mode == M_STORY) {
         Actor *j = &G.a[G.jason_idx];
         if (!p->alive) { if (++G.over_t > 100) G.result = 2; }
-        else if (G.stage == 2) { if (!j->alive && ++G.clear_t > 120) { G.score += 3000; G.result = 1; } }
+        else if (STAGE_IS_BOSS(G.stage)) { if (!j->alive && ++G.clear_t > 120) { G.score += G.stage == STG_JASONX ? 6000 : 3000; G.result = 1; } }
         else if (G.obj_need > 0 && G.obj_have >= G.obj_need) {
+            static const char *go[4] = { "VÁ ATÉ O CARRO!", "VÁ ATÉ O BARCO!", "VÁ ATÉ A PICAPE!", "VÁ ATÉ O BOTE!" };
             float dx = G.exit_x - p->x, dy = G.exit_y - (p->y - 8);
-            if (G.frame % 90 == 0 && G.msg_t == 0) say(G.stage == 0 ? "VÁ ATÉ O CARRO!" : "VÁ ATÉ O BARCO!");
+            if (G.frame % 90 == 0 && G.msg_t == 0) say(go[G.stage < 4 ? G.stage : 0]);
             if (dx * dx + dy * dy < 30 * 30) { sfx(SFX_ESCAPE); G.score += 1000; G.result = 1; }
         } else if (G.obj_need > 0) {
             float dx = G.exit_x - p->x, dy = G.exit_y - (p->y - 8);
@@ -529,6 +718,24 @@ void game_update(const Input *in)
         if (!p->alive) { if (++G.over_t > 100) G.result = 2; }
         else if (G.kills >= G.total_campers) { G.score += G.time_left / 6; if (++G.clear_t > 60) G.result = 1; }
         else if (G.time_left <= 0) G.result = 2;
+    } else if (G.mode == M_SURVIVE) {
+        G.time_left--;
+        int el = G.nrounds - G.time_left;
+        if (!p->alive) { if (++G.over_t > 100) G.result = 2; }
+        else {
+            if (G.frame % 60 == 0) G.score += 10;
+            if (G.wave < 3 && el > (G.wave + 1) * 5400) survive_spawn();
+            if (el > 0 && el % 1500 == 0) { int x, y; if (find_spot(-1, &x, &y)) { add_item((el / 1500) % 2 ? I_MEDKIT : I_BATTERY, x, y); say("SUPRIMENTOS NO MAPA"); } }
+            if (G.time_left <= 0) { G.score += p->hp * 200 + G.nrounds / 6; G.result = 1; }
+        }
+    } else if (G.mode == M_RUSH) {
+        Actor *j = &G.a[G.jason_idx];
+        if (!p->alive) { if (++G.over_t > 100) G.result = 2; }
+        else if (!j->alive) {
+            if (G.rest_t == 0 && G.round < G.nrounds) rush_round_end();
+            if (G.round >= G.nrounds) { if (++G.clear_t > 150) { G.score += 5000; G.result = 1; } }
+            else if (G.rest_t > 0 && --G.rest_t == 0) rush_round_start();
+        }
     }
 camera:
     {
@@ -584,7 +791,7 @@ static int cmp_y(const void *a, const void *b)
     return ya < yb ? -1 : ya > yb ? 1 : 0;
 }
 
-static void draw_actor(const Actor *a, int ox, int oy)
+static void draw_actor_in(const Actor *a, int ox, int oy)
 {
     int sx = (int)a->x - ox, sy = (int)a->y - oy;
     if (sx < -30 || sx > SW + 30 || sy < -10 || sy > SH + 50) return;
@@ -593,6 +800,12 @@ static void draw_actor(const Actor *a, int ox, int oy)
     if (a->state == 99) fr = (a->anim / 14) & 1;
     const Spr *s = spr_get(a->skin, a->dir, fr, &flip);
     int is_atk = 0;
+    if (a->state == 98) { s = spr_get(a->skin, D_DOWN, 0, &flip); phase = 0; }
+    if (a->alive && a->run && a->moving && a->dir == D_DOWN && a->state != 2) {
+        int rf; const Spr *rs = spr_run(a->skin, g_jlook, (a->anim / 3) & 7, &rf);
+        if (rs) { s = rs; flip = rf; is_atk = 1; }
+    }
+    if (a->alive && a->hidden) { const Spr *hs = spr_find("st_grass"); if (hs) { s = hs; flip = 0; is_atk = 1; } }
     if (a->skin == SK_JASON && (a->state == 2 || a->atk_t > 3 || a->state == 3)) {
         int use = 0, af = 0;
         if (a->kind != A_PLAYER || a->atk_t > 3) use = 1;
@@ -606,6 +819,10 @@ static void draw_actor(const Actor *a, int ox, int oy)
         if (ps) { s = ps; flip = pf; is_atk = 1; }
     }
     if (a->skin == SK_JASON && a->kind == A_JASON && a->alive && a->stun > 6 && g_jlook == JL_CLASSIC) { s = spr_named("jx_flinch"); flip = 0; }
+    if (a->skin == SK_JASON && a->alive && a->fin_t > 0 && (!a->moving || a->kind == A_JASON)) {
+        const Spr *fs = spr_fin(g_jlook, a->fin_t > 44 ? 3 : 5);
+        if (fs) { s = fs; flip = 0; is_atk = 1; }
+    }
     if (!a->alive) {
         if (a->dead_t < 240 || a->kind == A_REMOTE) {
             rectf(sx - 6, sy - 3, 12, 3, rgb(40, 0, 0));
@@ -623,6 +840,14 @@ static void draw_actor(const Actor *a, int ox, int oy)
     draw_slash(a, sx, sy);
     if (a->state == 2 && a->kind != A_PLAYER && a->st_t > 6) { rectf(sx - 1, sy - s->h - 6, 2, 4, C_RED); rectf(sx - 1, sy - s->h - 1, 2, 1, C_RED); }
     if (a->state == 99 && (G.frame / 20) & 1) text(sx - 4, sy - s->h - 10, "!", C_YEL);
+    if (a->state == 98 && !a->armed && (G.frame / 16) & 1) text(sx - 4, sy - s->h - 10, "?", C_YEL);
+}
+static void draw_actor(const Actor *a, int ox, int oy)
+{
+    int keepl = g_jlook;
+    if (a->skin == SK_JASON) g_jlook = a->look;
+    draw_actor_in(a, ox, oy);
+    g_jlook = keepl;
 }
 
 static void draw_minimap(const Actor *p)
@@ -641,6 +866,12 @@ static void draw_minimap(const Actor *p)
         case T_SAND: case T_COBBLE: c = rgb(200, 180, 120); break;
         case T_SHORE0: case T_SHORE1: c = rgb(30, 70, 170); break;
         case T_LAMP: c = rgb(255, 230, 120); break;
+        case T_TRAP: c = rgb(230, 60, 40); break;
+        case T_CHECKER: case T_CHECKER2: case T_CAVEFLOOR: case T_WEBFLOOR: case T_BLOODFLOOR: c = rgb(90, 90, 100); break;
+        case T_BIRCH: case T_BERRY: case T_FERN: case T_BRAMBLE: c = rgb(20, 80, 30); break;
+        case T_TRUCK: case T_TRUCKW: case T_ROWBOAT: case T_BOAT: case T_CAR: c = rgb(240, 200, 60); break;
+        case T_SHRINE: c = rgb(200, 60, 200); break;
+        case T_FENCE: case T_BARBED: c = rgb(130, 90, 50); break;
         case T_DEADTREE: case T_STUMP: case T_LOG: c = rgb(20, 80, 30); break;
         case T_TENT: case T_BARREL: case T_WELL: case T_SIGN: c = rgb(150, 100, 50); break;
         default: c = rgb(110, 110, 120);
@@ -673,7 +904,8 @@ static void draw_weather(void)
 {
     int st = G.stage, f = G.frame;
     if (G.mode == M_MP && st > 2) st = 0;
-    if (st == 2 && G.mode == M_STORY) {
+    int rain = G.mode == M_RUSH || (G.mode != M_MP && (st == STG_HARBOR || st == STG_GRAVE));
+    if (rain) {
         /* chuva */
         for (int i = 0; i < 46; i++) {
             unsigned h = hsh(i * 977 + 5);
@@ -713,7 +945,7 @@ static void draw_weather(void)
             }
         }
     }
-    if (st < 2) {
+    if (st <= STG_BARN && !rain) {
         /* vagalumes */
         for (int i = 0; i < 12; i++) {
             unsigned h = hsh(i * 7919 + 3);
@@ -726,6 +958,38 @@ static void draw_weather(void)
             }
         }
     }
+}
+
+static void draw_arrow(int cx, int cy, float dx, float dy, u16 col)
+{
+    float l = sqrtf(dx * dx + dy * dy); if (l < 1) return;
+    dx /= l; dy /= l; float px = -dy, py = dx;
+    for (int k = -4; k <= 4; k++) pix(cx + (int)(dx * k), cy + (int)(dy * k), col);
+    for (int w = 1; w <= 3; w++) {
+        pix(cx + (int)(dx * (4 - w) + px * w), cy + (int)(dy * (4 - w) + py * w), col);
+        pix(cx + (int)(dx * (4 - w) - px * w), cy + (int)(dy * (4 - w) - py * w), col);
+    }
+}
+static void draw_dialog(void)
+{
+    if (G.dlg_t <= 0) return;
+    char buf[120]; int vis = 0, i = 0, shown = (480 - G.dlg_t) / 2;
+    while (G.dlg_txt[i] && vis < shown) { i += ((unsigned char)G.dlg_txt[i] == 0xC3) ? 2 : 1; vis++; }
+    memcpy(buf, G.dlg_txt, (size_t)i); buf[i] = 0;
+    rectf(4, SH - 44, SW - 8, 40, 0); rectl(4, SH - 44, SW - 8, 40, C_YEL);
+    text(8, SH - 42, G.dlg_name, C_YEL);
+    char line[72]; int lc = 0, ll = 0, y = SH - 31; line[0] = 0;
+    const char *p = buf;
+    while (*p) {
+        char w[48]; int wn = 0, wl = 0;
+        while (*p == ' ') p++;
+        while (*p && *p != ' ' && wn < 40) { if ((unsigned char)*p == 0xC3 && p[1]) { w[wn++] = *p++; w[wn++] = *p++; } else w[wn++] = *p++; wl++; }
+        w[wn] = 0; if (!wn) break;
+        if (ll + wl + (ll ? 1 : 0) > 27 && ll) { text(8, y, line, 0xFFFF); y += 9; line[0] = 0; lc = 0; ll = 0; }
+        if (ll) { line[lc++] = ' '; line[lc] = 0; ll++; }
+        strcpy(line + lc, w); lc += wn; ll += wl;
+    }
+    if (line[0]) text(8, y, line, 0xFFFF);
 }
 
 void game_draw(void)
@@ -765,7 +1029,7 @@ void game_draw(void)
     for (int i = 0; i < n; i++) draw_actor(order[i], ox, oy);
 
     /* iluminacao */
-    int amb = (G.stage == 1 && G.mode != M_HUNT) ? 3 : 2;
+    int amb = ((G.stage == STG_FOREST || G.stage == STG_HARBOR) && G.mode != M_HUNT) ? 3 : 2;
     light_reset(amb);
     int psx = (int)p->x - ox, psy = (int)p->y - oy - 8;
     if (p->skin == SK_JASON) light_circle(psx, psy, 62);
@@ -776,7 +1040,8 @@ void game_draw(void)
         if (ok) light_cone(psx, psy, p->dir, 92);
     }
     for (int i = 0; i < G.fire_n; i++) light_circle(G.fire_x[i] * TS + 8 - ox, G.fire_y[i] * TS + 8 - oy, 48 + (int)(sinf(G.frame * 0.3f + i) * 2));
-    if (G.mode == M_STORY && G.stage == 2) { Actor *j = &G.a[G.jason_idx]; if (j->alive) light_circle((int)j->x - ox, (int)j->y - oy - 8, 20); }
+    if (jboss()) { Actor *j = &G.a[G.jason_idx]; if (j->alive) light_circle((int)j->x - ox, (int)j->y - oy - 8, 20); }
+    if (G.mode == M_SURVIVE) for (int i = 0; i < G.na; i++) if (G.a[i].kind == A_JASON && G.a[i].alive) light_circle((int)G.a[i].x - ox, (int)G.a[i].y - oy - 8, 12);
     if (G.exit_x > 0 && G.obj_have >= G.obj_need && G.obj_need > 0) light_circle(G.exit_x - ox, G.exit_y - oy, 26);
     for (int i = 0; i < nlamp; i++) light_circle(lampx[i], lampy[i], 30 + (int)(sinf(G.frame * 0.15f + i * 2) * 1.5f));
     light_apply();
@@ -797,7 +1062,7 @@ void game_draw(void)
     }
     if (G.mode == M_STORY && G.obj_need > 0) {
         char b[16]; sprintf(b, "%d/%d", G.obj_have, G.obj_need);
-        item_draw(G.stage == 0 ? I_KEY : I_GAS, SW - 52, 1); text_sh(SW - 36, 8, b, C_YEL);
+        item_draw(obj_item(), SW - 52, 1); text_sh(SW - 36, 8, b, C_YEL);
     }
     if (p->skin != SK_JASON) {
         item_draw(W_ICON[p->weapon], SW - 20, SH - 20);
@@ -807,11 +1072,47 @@ void game_draw(void)
         text_sh(SW / 2 - 16, 3, b, s < 30 ? C_RED : 0xFFFF);
         sprintf(b, "VÍTIMAS %d/%d", G.kills, G.total_campers); text_sh(SW / 2 - 44, 15, b, C_YEL);
     }
-    if (G.mode == M_STORY && G.stage == 2) {
+    if (jboss()) {
         Actor *j = &G.a[G.jason_idx];
-        text_sh(SW / 2 - 20, 3, "JASON", C_RED);
+        const char *nm = G.mode == M_RUSH ? JLOOK_NAME[j->look] : "JASON";
+        text_sh(SW / 2 - text_w(nm) / 2, 3, nm, C_RED);
         bar(SW / 2 - 40, 14, 80, j->hp, j->maxhp, C_RED);
+        if (G.mode == M_RUSH) {
+            char b[40]; sprintf(b, "ROUND %d/%d", G.round < G.nrounds ? G.round + 1 : G.nrounds, G.nrounds);
+            text_sh(SW / 2 - text_w(b) / 2, 20, b, C_YEL);
+            if (G.rest_t > 0) { sprintf(b, "PRÓXIMO EM %d", G.rest_t / 60 + 1); text_c(36, b, 0xFFFF); }
+        }
     }
+    if (G.mode == M_SURVIVE) {
+        int s = G.time_left / 60, nj = 0; char b[32];
+        for (int i = 0; i < G.na; i++) if (G.a[i].kind == A_JASON && G.a[i].alive) nj++;
+        sprintf(b, "%d:%02d", s / 60, s % 60); text_sh(SW / 2 - 16, 3, b, s < 30 ? C_RED : 0xFFFF);
+        sprintf(b, "JASONS %d", nj); text_sh(SW / 2 - 32, 15, b, C_YEL);
+    }
+    /* bussola: aponta para o proximo objetivo */
+    if (G.compass && G.mode == M_STORY && p->alive && !STAGE_IS_BOSS(G.stage)) {
+        float best = 1e9f, tx = 0, ty = 0; int found = 0;
+        for (int i = 0; i < G.ni; i++) if (G.it[i].active && G.it[i].type == obj_item()) {
+            float dx = G.it[i].x - p->x, dy = G.it[i].y - p->y, d = dx * dx + dy * dy;
+            if (d < best) { best = d; tx = dx; ty = dy; found = 1; }
+        }
+        if (!found && G.exit_x > 0) { tx = G.exit_x - p->x; ty = G.exit_y - p->y; found = 1; }
+        if (found && ((G.frame / 8) & 7) != 7) draw_arrow((int)p->x - ox + (int)(tx / sqrtf(tx * tx + ty * ty + 0.01f) * 30), (int)p->y - oy - 8 + (int)(ty / sqrtf(tx * tx + ty * ty + 0.01f) * 30), tx, ty, C_YEL);
+    }
+    /* radio: mostra onde esta cada Jason */
+    if (G.radio_t > 0 && p->alive && (G.radio_t > 240 || (G.frame / 6) & 1)) {
+        for (int i = 0; i < G.na; i++) if (G.a[i].kind == A_JASON && G.a[i].alive) {
+            float dx = G.a[i].x - p->x, dy = G.a[i].y - p->y;
+            if (dx * dx + dy * dy < 90 * 90) continue;
+            float l = sqrtf(dx * dx + dy * dy);
+            draw_arrow((int)p->x - ox + (int)(dx / l * 42), (int)p->y - oy - 8 + (int)(dy / l * 42), dx, dy, C_RED);
+        }
+        text_sh(4, SH - 12, "RÁDIO", C_RED);
+    }
+    if (p->hidden && p->alive) text_sh(SW / 2 - 36, SH - 26, "ESCONDIDO", C_GRN);
+    if (G.boots_t > 0) item_draw(I_BOOT, 3, SH - 36);
+    if (G.slow_t > 0) text_sh(22, SH - 30, "LENTO", C_RED);
+    draw_dialog();
     if (G.mode == M_MP) mp_game_draw_hud();
     if (G.show_map) draw_minimap(p);
     if (G.msg_t > 0) text_c(SH - 14, G.msg, 0xFFFF);

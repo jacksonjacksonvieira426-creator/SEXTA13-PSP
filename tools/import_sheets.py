@@ -381,3 +381,176 @@ def build_cover():
     return im
 
 NEAR = 2
+
+# ====================================================================== celulas genericas (tilesets novos)
+def grid_cells(name, label_x, top=70, min_area=500, minside=22):
+    im = load(name); m = fg_mask(im, tight=True); m[:top, :] = False; m[:, :label_x] = False
+    m = ndi.binary_opening(m, iterations=1)
+    lab, n = ndi.label(ndi.binary_dilation(m, iterations=2))
+    objs = []
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        h = sl[0].stop - sl[0].start; w = sl[1].stop - sl[1].start
+        if ((lab[sl] == i + 1) & m[sl]).sum() < min_area or h < minside or w < minside: continue
+        objs.append((sl[1].start, sl[0].start, sl[1].stop, sl[0].stop))
+    # leitura: por faixa vertical (linha de 100px) e depois x
+    objs.sort(key=lambda o: (round(((o[1] + o[3]) / 2) / 95), o[0]))
+    return im, m, objs
+
+# ====================================================================== sprites novos: corrida, finalizacoes, NPCs, animais
+def _row_scale(row, target_h):
+    hs = sorted(o[3] - o[1] for o in row); return target_h / float(hs[len(hs) // 2])
+
+def build_run():
+    im, m, rows = find_cells('run_front.jpg', 330, top=75)
+    out = {}
+    spec = [('jason', 28, 32), ('tommy', 24, 28), ('vanessa', 24, 28), ('mark', 24, 28), ('jenny', 24, 28), ('pamela', 24, 28)]
+    for r, (nm, th, cw) in zip(rows, spec):
+        sc = _row_scale(r, th)
+        for i, bb in enumerate(r[:8]): out['run_%s_%d' % (nm, i)] = make_sprite(im, m, bb, sc, cw, th)
+    return out
+
+def _objs(name, label_x, top=75, dil=5):
+    im, m, rows = find_cells(name, label_x, top, dil=dil)
+    return im, m, [o for r in rows for o in r]
+
+def _assign(objs, ycenters, xcenters=None, gap=18):
+    """agrupa celulas por linha (centro y mais proximo) e coluna (centro x mais proximo, ou por gap)"""
+    out = [[] for _ in ycenters]
+    for o in objs:
+        cy = (o[1] + o[3]) / 2; r = min(range(len(ycenters)), key=lambda k: abs(ycenters[k] - cy)); out[r].append(o)
+    res = []
+    for r in out:
+        r.sort()
+        if xcenters:
+            cols = [[] for _ in xcenters]
+            for o in r:
+                cx = (o[0] + o[2]) / 2; c = min(range(len(xcenters)), key=lambda k: abs(xcenters[k] - cx)); cols[c].append(o)
+        else:
+            cols = []
+            for o in r:
+                if cols and o[0] - max(q[2] for q in cols[-1]) < gap: cols[-1].append(o)
+                else: cols.append([o])
+        res.append([(min(q[0] for q in c), min(q[1] for q in c), max(q[2] for q in c), max(q[3] for q in c)) for c in cols if c])
+    return res
+
+def _win_bboxes(m, ywins, xwins, min_px=60):
+    out = []
+    for (y0, y1) in ywins:
+        row = []
+        for (x0, x1) in xwins:
+            sub = m[y0:y1, x0:x1]
+            if sub.sum() < min_px: row.append(None); continue
+            ys, xs = np.nonzero(sub); row.append((x0 + xs.min(), y0 + ys.min(), x0 + xs.max() + 1, y0 + ys.max() + 1))
+        out.append(row)
+    return out
+
+def build_finishers():
+    im = load('jason_finish.jpg'); m = fg_mask(im); m[:, :385] = False; m[:75, :] = False
+    m = ndi.binary_opening(m, iterations=1)
+    ywins = [(78, 200), (200, 305), (308, 417), (418, 523), (526, 630), (632, 740)]
+    xwins = [(390, 505), (505, 607), (607, 726), (726, 845), (845, 966), (966, 1080)]
+    boxes = _win_bboxes(m, ywins, xwins)
+    out = {}
+    for r, nm in zip(boxes, ['jpart3', 'jpart6', 'jpart8', 'jasonx', 'jfvj', 'jreboot']):
+        for i, bb in enumerate(r):
+            if bb is not None: out['fin_%s_%d' % (nm, i)] = make_sprite(im, m, bb, 0.30, 44, 32)
+    return out
+
+def build_npcs_exp():
+    im, m, objs = _objs('npcs_exp.jpg', 340, dil=3)
+    rows = _assign(objs, [150, 255, 365, 470, 590, 695], None, gap=14)
+    out = {}
+    names = [['x_chef', 'x_doctor', 'x_mechanic', 'x_sheriff', 'x_cop', 'x_ralph'],
+             ['w_bear', 'w_wolf', 'w_snake', 'w_crows', 'w_deer', 'w_leech'],
+             ['jn_axeup', 'jn_axehit', 'jn_spear', 'jn_kick', 'jn_grab', 'jn_drag'],
+             ['st_tree', 'st_grass', 'st_vent', 'st_ladder', 'st_swim', 'st_gen']]
+    for r, row_names in zip(rows[:4], names):
+        sc = (28.0 / 70.0) if row_names[0].startswith('jn') else (24.0 / 70.0)
+        if row_names[0].startswith('w_'): sc = 0.3
+        for bb, nm in zip(r, row_names):
+            cw = 44 if nm.startswith('jn') else 32
+            out[nm] = make_sprite(im, m, bb, sc, cw, 28 if nm.startswith('jn') else 26)
+    return out, rows[4:], im
+
+def build_hud_icons():
+    """linha de props (10) e linha de HUD (8) da folha de NPCs -> icones 16x16"""
+    global NEAR
+    im, m0, objs = _objs('npcs_exp.jpg', 340, dil=3)
+    rows = _assign(objs, [150, 255, 365, 470, 590, 695], None, gap=14)
+    m = fg_mask(im, True, strong=True)
+    icons = {}
+    def icon(bb):
+        rgb, keep = crop_rgba(im, m, bb)
+        full = np.dstack([rgb, np.where(keep, 255, 0).astype(np.uint8)])
+        sx, sy, full = _fit(full, 15, 15, 1.0); s = min(sx, sy)
+        sp = edge_outline(contrast(resize_xy(full[..., :3], full[..., 3] > 0, s, s), 1.1))
+        can = np.zeros((16, 16, 4), np.uint8); h, w = sp.shape[:2]
+        ox, oy = (16 - w) // 2, (16 - h) // 2
+        can[oy:oy + h, ox:ox + w] = sp[:min(h, 16 - oy), :min(w, 16 - ox)]
+        return can
+    env = ['e_window', 'e_chaindoor', 'e_doorbroken', 'radio_gen', 'e_genbroken', 'radio', 'extinguisher', 'trapitem', 'gascan2', 'bell']
+    hud = ['h_mask', 'h_heart', 'boot', 'h_flash', 'pack', 'h_key', 'compass', 'h_star']
+    for bb, nm in zip(rows[4], env): icons[nm] = icon(bb)
+    for bb, nm in zip(rows[5], hud): icons[nm] = icon(bb)
+    return icons
+
+# ====================================================================== tiles novos (3 folhas)
+TILE2 = [
+    # nome, folha, indice, tipo, base, (bw, bh, stretch), solido
+    ('checker', 'I', 0, 'full', None, None, 0), ('checker2', 'I', 1, 'full', None, None, 0),
+    ('bloodfloor', 'E', 3, 'full', None, None, 0), ('floor3', 'E', 2, 'full', None, None, 0),
+    ('webfloor', 'E', 106, 'full', None, None, 0), ('cavefloor', 'E', 107, 'full', None, None, 0),
+    ('rug', 'E', 14, 'obj', 'floor', (16, 16, 1.0), 0),
+    ('kitchen', 'E', 19, 'obj', 'floor', (16, 14, 1.6), 1), ('shelf', 'I', 12, 'obj', 'floor', (14, 16, 1.0), 1),
+    ('bunk', 'I', 13, 'obj', 'floor', (16, 16, 1.0), 1), ('stove', 'E', 13, 'obj', 'floor', (11, 16, 1.0), 1),
+    ('wardrobe', 'E', 11, 'obj', 'floor', (12, 16, 1.0), 1), ('chest', 'E', 18, 'obj', 'floor', (14, 12, 1.3), 1),
+    ('dresser', 'I', 16, 'obj', 'floor', (14, 13, 1.2), 1), ('brickfire', 'I', 5, 'obj', 'floor', (14, 16, 1.0), 1),
+    ('bed2', 'E', 6, 'obj', 'floor', (12, 16, 1.0), 1), ('table2', 'I', 14, 'obj', 'floor', (16, 15, 1.3), 1),
+    ('tent2', 'I', 65, 'obj', 'grass', (16, 15, 1.3), 1), ('tent3', 'E', 71, 'obj', 'grass', (16, 15, 1.3), 1),
+    ('bbq', 'M', 24, 'obj', 'grass', (15, 14, 1.3), 1), ('hay', 'I', 53, 'obj', 'grass', (16, 13, 1.5), 1),
+    ('totem', 'M', 5, 'obj', 'grass', (9, 16, 1.0), 1), ('board', 'M', 15, 'obj', 'grass', (15, 14, 1.3), 1),
+    ('flag', 'I', 69, 'obj', 'grass', (10, 16, 1.0), 1), ('outhouse', 'I', 60, 'obj', 'grass', (11, 16, 1.0), 1),
+    ('pump', 'M', 16, 'obj', 'grass', (12, 16, 1.0), 1), ('pole', 'E', 28, 'obj', 'grass', (9, 16, 1.0), 1),
+    ('gaspump', 'E', 35, 'obj', 'grass', (14, 16, 1.0), 1), ('truck', 'E', 21, 'obj', 'grass', (14, 16, 1.0), 1),
+    ('truckw', 'E', 24, 'obj', 'grass', (14, 16, 1.0), 1), ('moto', 'M', 2, 'obj', 'grass', (16, 15, 1.3), 1),
+    ('rowboat', 'E', 26, 'obj', 'grass', (11, 16, 1.0), 1), ('sandbag', 'E', 83, 'obj', 'grass', (16, 9, 2.5), 1),
+    ('barricade', 'E', 97, 'obj', 'grass', (16, 15, 1.2), 1), ('barbed', 'M', 23, 'obj', 'grass', (16, 14, 1.6), 1),
+    ('trap', 'E', 93, 'obj', 'grass', (14, 10, 1.6), 0), ('trapopen', 'E', 94, 'obj', 'grass', (14, 10, 1.6), 0),
+    ('shrine', 'M', 0, 'obj', 'grass', (14, 16, 1.0), 1), ('skullbush', 'M', 7, 'obj', 'grass', (15, 14, 1.2), 1),
+    ('hewatch', 'M', 8, 'obj', 'grass', (16, 16, 1.2), 1), ('danger', 'M', 12, 'obj', 'grass', (14, 16, 1.0), 1),
+    ('cross2', 'M', 14, 'obj', 'grass', (10, 16, 1.0), 1), ('watchtower', 'M', 21, 'obj', 'grass', (11, 16, 1.0), 1),
+    ('lifeguard', 'M', 28, 'obj', 'grass', (12, 16, 1.0), 1), ('swing', 'M', 30, 'obj', 'grass', (16, 14, 1.3), 1),
+    ('firewood', 'M', 20, 'obj', 'grass', (15, 14, 1.3), 1), ('cauldron', 'M', 25, 'obj', 'grass', (15, 16, 1.0), 1),
+    ('kayak', 'I', 87, 'obj', 'grass', (16, 14, 1.4), 1), ('phone', 'M', 19, 'obj', 'grass', (9, 16, 1.0), 1),
+    ('sleepbag', 'E', 103, 'obj', 'grass', (8, 15, 1.0), 0), ('blood', 'E', 100, 'obj', 'grass', (15, 8, 2.0), 0),
+    ('body', 'M', 48, 'obj', 'grass', (16, 10, 2.0), 0), ('lantern', 'M', 43, 'obj', 'grass', (8, 16, 1.0), 1),
+    ('berry', 'E', 49, 'obj', 'grass', (13, 12, 1.2), 1), ('fern', 'E', 51, 'obj', 'grass', (13, 12, 1.2), 0),
+    ('mudpuddle', 'E', 37, 'full', None, None, 0), ('forestfloor', 'E', 36, 'full', None, None, 0),
+    ('leaffloor', 'E', 38, 'full', None, None, 0), ('trail', 'E', 39, 'full', None, None, 0),
+    ('stonepath', 'I', 45, 'full', None, None, 0), ('stepping', 'I', 44, 'full', None, None, 0),
+    ('marsh', 'I', 42, 'full', None, None, 0), ('lily', 'E', 61, 'full', None, None, 0),
+    ('cliff', 'E', 54, 'full', None, None, 1), ('roofmetal', 'I', 22, 'full', None, None, 1),
+    ('door2', 'I', 27, 'obj', 'wall', (12, 16, 1.0), 0), ('doorbroken', 'I', 28, 'obj', 'wall', (12, 16, 1.0), 0),
+    ('window2', 'I', 29, 'obj', 'wall', (14, 14, 1.0), 1), ('windowbroken', 'I', 30, 'obj', 'wall', (14, 14, 1.0), 1),
+    ('windowboard', 'I', 31, 'obj', 'wall', (14, 14, 1.0), 1), ('wall2', 'I', 21, 'full', None, None, 1),
+    ('bridge', 'I', 46, 'full', None, None, 0), ('stream', 'I', 43, 'full', None, None, 1),
+    ('bloodtrail', 'E', 101, 'obj', 'grass', (16, 8, 2.5), 0), ('cobwebdark', 'E', 106, 'full', None, None, 0),
+]
+
+def build_tiles2(base):
+    srcs = {}
+    for code, nm, lx in (('I', 'tileset_int.jpg', 135), ('E', 'tileset_exp.jpg', 195), ('M', 'map_details.jpg', 258)):
+        im, m, objs = grid_cells(nm, lx)
+        srcs[code] = (im, fg_mask(im, True, strong=True), objs)
+    out = {}
+    for name, code, idx, kind, bs, box, solid in TILE2:
+        im, m, objs = srcs[code]
+        if kind == 'full': out[name] = tile_img(im, objs[idx], inset=0.17 if name in ('marsh', 'cliff', 'roofmetal', 'stream', 'bridge') else 0.06)
+        else: out[name] = obj_on(base[bs], im, m, objs[idx], *box)
+    for nm in ('checker', 'checker2', 'cobwebdark', 'webfloor'):      # pisos de alto contraste: suaviza p/ nao dar moire sob a luz
+        t = out[nm].astype(np.float32); mean = t[..., :3].reshape(-1, 3).mean(axis=0)
+        t[..., :3] = (t[..., :3] * 0.40 + mean * 0.60) * 0.78; out[nm] = np.clip(t, 0, 255).astype(np.uint8)
+    return out
+
+def build_menu_art():
+    return Image.open(os.path.join(SHEETS, 'camp_concept.jpg')).convert('RGB')

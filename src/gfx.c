@@ -5,7 +5,7 @@ u16 fb[SW*SH];
 u16 C_RED, C_DRED, C_YEL, C_GRY, C_DGRY, C_GRN, C_BLU, C_ORG, C_BG;
 
 static Spr SPRS[ART_SPR_N], TILES[ART_TILES_N], ITEMS[ART_ITEMS_N];
-static u16 cover_px[240 * 136];
+static u16 cover_px[240 * 136], menu_px[240 * 136];
 static u16 *lut[3];
 static u8 lvl[SW*SH];
 static int ambient_lvl = 3;
@@ -36,6 +36,8 @@ void gfx_init(void)
     for (int i = 0; i < 240 * 136; i++) {
         int v = hx(ART_COVER[i * 2]) * 16 + hx(ART_COVER[i * 2 + 1]);
         cover_px[i] = rgb(ART_COVER_PAL[v][0], ART_COVER_PAL[v][1], ART_COVER_PAL[v][2]);
+        v = hx(ART_MENU[i * 2]) * 16 + hx(ART_MENU[i * 2 + 1]);
+        menu_px[i] = rgb(ART_MENU_PAL[v][0], ART_MENU_PAL[v][1], ART_MENU_PAL[v][2]);
     }
     static const float mul[3] = { 0.74f, 0.46f, 0.26f };
     for (int l = 0; l < 3; l++) {
@@ -61,7 +63,8 @@ const Spr *spr_find(const char *n)
 const Spr *spr_named(const char *n) { const Spr *s = spr_find(n); return s ? s : &SPRS[0]; }
 
 static const char *SKIN_PRE[SK_N] = { "jason", "tommy", "vanessa", "deborah", "reed", "aj", "eddie", "claire", "roxie", "arthur", "lucas",
-    "npc_chad", "npc_jenny", "npc_nerd", "npc_mark", "npc_sarah", "npc_chad2", "npc_jenny2", "npc_nerd2", "npc_leader", "npc_tourist" };
+    "npc_chad", "npc_jenny", "npc_nerd", "npc_mark", "npc_sarah", "npc_chad2", "npc_jenny2", "npc_nerd2", "npc_leader", "npc_tourist",
+    "x_chef", "x_doctor", "x_mechanic", "x_sheriff", "x_cop", "x_ralph" };
 static const char *JL_PRE[JL_N] = { "jason", "jsack", "pamela", "jpart3", "jpart6", "jpart8", "jasonx", "jfvj", "jreboot", "jnes", "junmask", "jundead" };
 
 /* devolve sprite para skin/direcao. frame = 0..2 (0 parado, 1/2 passos). LEFT = RIGHT espelhado. */
@@ -74,6 +77,7 @@ const Spr *spr_get(int skin, int dir, int frame, int *flip)
     const char *base = SKIN_PRE[skin];
     if (skin == SK_JASON) { int l = g_jlook < 0 || g_jlook >= JL_N ? 0 : g_jlook; base = JL_PRE[l]; slot = SK_N + l; }
     if (!init) { init = 1; memset(cache, 0, sizeof cache); }
+    if (skin >= SK_CHEF) { if (flip) *flip = dir == D_LEFT; return spr_named(base); }   /* NPC de 1 sprite */
     int d = dir == D_LEFT ? D_RIGHT : dir;
     if (flip) *flip = dir == D_LEFT;
     const Spr **c = &cache[slot][d][frame];
@@ -106,6 +110,33 @@ const Spr *spr_patk(int skin, int dir, int *flip)
 }
 
 void draw_cover(void) { memcpy(fb, cover_px, sizeof fb); }
+void draw_menu_art(void) { memcpy(fb, menu_px, sizeof fb); }
+
+/* corrida de frente: so alguns personagens tem os 8 quadros */
+const Spr *spr_run(int skin, int look, int i, int *flip)
+{
+    const char *n = NULL; char b[32];
+    if (flip) *flip = 0;
+    switch (skin) {
+    case SK_TOMMY: n = "tommy"; break;
+    case SK_VANESSA: n = "vanessa"; break;
+    case SK_MARK: n = "mark"; break;
+    case SK_JENNY: case SK_JENNY2: n = "jenny"; break;
+    case SK_JASON: n = (look == JL_CLASSIC || look == JL_PART3) ? "jason" : (look == JL_PAMELA ? "pamela" : NULL); break;
+    }
+    if (!n) return NULL;
+    sprintf(b, "run_%s_%d", n, i & 7);
+    return spr_find(b);
+}
+
+static const char *FIN_PRE[JL_N] = { "jpart3", "jpart3", NULL, "jpart3", "jpart6", "jpart8", "jasonx", "jfvj", "jreboot", "jpart3", "jpart3", "jpart6" };
+const Spr *spr_fin(int look, int i)
+{
+    char b[32];
+    if (look < 0 || look >= JL_N || !FIN_PRE[look]) return NULL;
+    sprintf(b, "fin_%s_%d", FIN_PRE[look], i);
+    return spr_find(b);
+}
 
 void cls(u16 c) { for (int i = 0; i < SW * SH; i++) fb[i] = c; }
 void pix(int x, int y, u16 c) { if ((unsigned)x < SW && (unsigned)y < SH) fb[y * SW + x] = c; }
